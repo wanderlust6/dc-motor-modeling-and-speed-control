@@ -38,114 +38,104 @@ def closed_loop_dynamics_antiwindup(t, x, TL, kp, ki):
     # 4. 积分器状态更新
     return [dIa_dt, domega_dt,dz_dt]
 # 仿真时间范围
-ki_values=[0.5,1,3]
-t={}
-Ia={}
-omega={}
-Ua_raw={}
-Ua_actual={}
-z={}
-for i in range(len(ki_values)):
-    result1=solve_ivp(
-    fun=lambda t, x: closed_loop_dynamics(t, x,0.02,1.0,ki_values[i]),
+
+ki=3
+result1=solve_ivp(
+    fun=lambda t, x: closed_loop_dynamics(t, x,0.02,1.0,ki),
     t_span=(0, 0.2),
     y0=x0)
-    result2=solve_ivp(
-    fun=lambda t, x: closed_loop_dynamics(t, x, 0.1,1.0,ki_values[i]),
+result2=solve_ivp(
+    fun=lambda t, x: closed_loop_dynamics(t, x, 0.1,1.0,ki),
     t_span=(0.2,15),
     y0=result1.y[:,-1]
     )
-    t[i] = np.concatenate((result1.t, result2.t[1:]))
-    y=np.concatenate((result1.y,result2.y[:,1:]),axis=1)
-    Ia[i]=y[0]
-    omega[i]=y[1]
-    z[i]=y[2]
-    Ua_raw[i]=1 * (omega_ref - omega[i]) + ki_values[i]* y[2]
-    Ua_actual[i]=np.clip(Ua_raw[i],0,24)
-
+t1 = np.concatenate((result1.t, result2.t[1:]))
+y1=np.concatenate((result1.y,result2.y[:,1:]),axis=1)
+Ia1=y1[0]
+omega1=y1[1]
+z1=y1[2]
+Ua_raw1=1 * (omega_ref - omega1) + ki* z1
+Ua_actual1=np.clip(Ua_raw1,0,24)
+result1=solve_ivp(
+    fun=lambda t, x: closed_loop_dynamics_antiwindup(t, x,0.02,1.0,ki),
+    t_span=(0, 0.2),
+    y0=x0)
+result2=solve_ivp(
+    fun=lambda t, x: closed_loop_dynamics_antiwindup(t, x, 0.1,1.0,ki),
+    t_span=(0.2,15),
+    y0=result1.y[:,-1]
+    )
+t2 = np.concatenate((result1.t, result2.t[1:]))
+y2=np.concatenate((result1.y,result2.y[:,1:]),axis=1)
+Ia2=y2[0]
+omega2=y2[1]
+z2=y2[2]
+Ua_raw2=1 * (omega_ref - omega2) + ki* z2
+Ua_actual2=np.clip(Ua_raw2,0,24)
 # print("PI控制")
 # print("最终转速：", result2.y[1, -1])
 # print("最终转速误差：", omega_ref - result2.y[1, -1])
 # print("最终积分状态：", result2.y[2, -1])
-for i in range(len(ki_values)):
-    print("对于第",i+1,"组ki")
-    t_up, M_p, ts = calculate_performance(t[i], omega[i], omega_ref)
-    print("上升时间：",t_up)
-    print("超调量：",M_p)
-    print("调节时间：",ts)
-# print("P控制")
-# print("最终转速：", result4.y[1, -1])
-# print("最终转速误差：", omega_ref - result4.y[1, -1])
-# print("最终积分状态：", result4.y[2, -1])
-# t_up, M_p, ts = calculate_performance(t2, omega2, omega_ref)
-# print("上升时间：",t_up)
-# print("超调量：",M_p)
-# print("调节时间：",ts)
-# Ua1 = 1 * (omega_ref - omega1) + 0.5 * np.concatenate((result1.y[2], result2.y[2]))
-# Ua1=np.clip(Ua1,0,24)
-# Ua2 = 1 * (omega_ref - omega2)
-# Ua2=np.clip(Ua2,0,24) 
-# 创建画布和两个子图
-fig, ax = plt.subplots(2, 1, figsize=(9,6))
-# 电枢电流响应
-# for i in range(len(ki_values)):
-#     ax[0].plot(t[i], Ia[i], label=f"ki={ki_values[i]}")
+print("普通PI控制")
+t_up, M_p, ts = calculate_performance(t1, omega1, omega_ref)
+print(f"上升时间：{t_up}s")
+print(f"超调量：{M_p*100}%")
+print(f"调节时间：{ts}s")
+print(f"最终稳态转速：{omega1[-1]}rad/s")
+print("带反风up的PI控制")
+t_up, M_p, ts = calculate_performance(t2, omega2, omega_ref)
+print(f"上升时间：{t_up}s")
+print(f"超调量：{M_p*100}%")
+print(f"调节时间：{ts}s")
+print(f"最终稳态转速：{omega2[-1]}rad/s")
+
+fig, ax = plt.subplots(3, 1, figsize=(9,6))
+#电枢电流响应
+# ax[0].plot(t1, Ia1, label=f"PI control without anti-windup")
+# ax[0].plot(t2, Ia2, label=f"PI control with anti-windup")
 # ax[0].set_ylabel("Current (A)")
 # ax[0].set_title("Armature Current Response")
 # ax[0].legend()
 # ax[0].grid(True)
 # ax[0].axvline(0.2, color="gray", linestyle="--")
-# # 电机转速响应
-# for i in range(len(ki_values)):
-#     ax[1].plot(t[i], omega[i], label=f"ki={ki_values[i]}")
-# ax[1].set_ylabel("Angular Velocity (rad/s)")
-# ax[1].set_title("Motor Speed Response")
-# ax[1].grid(True)
-# ax[1].axvline(0.2, color="gray", linestyle="--")
-# ax[1].axhline(
-#     y=omega_ref,
-#     color="red",
-#     linestyle="--",
-#     label="Target Speed"
-# )
-# ax[1].legend()
-# for i in range(len(ki_values)):
-#     ax[2].plot(t[i], Ua_raw[i], label=f"ki={ki_values[i]}")
-# ax[2].set_xlabel("Time (s)")
-# ax[2].set_ylabel("Armature Voltage (V)")
-# ax[2].set_title("Armature Voltage Response ")
-# ax[2].legend()
-# ax[2].grid(True)
-# ax[2].axvline(0.2, color="gray", linestyle="--")
-# ax[2].axhline(24, color="red", linestyle="--", label="Voltage Limit")
-# ax[2].set_ylim(0, 26)
-
-# for i in range(len(ki_values)):
-#     ax[i].plot(t[i],Ua_raw[i],label="raw")
-#     ax[i].plot(t[i],Ua_actual[i],label="actual")
-#     ax[i].set_xlabel("Time (s)")
-#     ax[i].set_ylabel("Armature Voltage (V)")
-#     ax[i].set_title(f"ki={ki_values[i]}")
-#     ax[i].legend()#图例
-#     ax[i].grid(True)
-#     ax[i].axvline(0.2, color="gray", linestyle="--")
-#     ax[i].axhline(24, color="red", linestyle="--", label="Voltage Limit")
-#     ax[i].set_xlim(0, 1.5)#设置x轴坐标显示范围
-    # ax[i].set_ylim(0, 26)
-for i in range(len(ki_values)):
-    ax[0].plot(t[i], z[i], label=f"ki={ki_values[i]}")
-ax[0].set_ylabel("Integral State z")
-ax[0].set_title("Integral State Response")
-ax[0].legend()
+# 电机转速响应
+ax[0].plot(t1, omega1, label=f"PI control without anti-windup")
+ax[0].plot(t2, omega2, label=f"PI control with anti-windup")
+ax[0].set_ylabel("Angular Velocity (rad/s)")
+ax[0].set_title("Motor Speed Response")
 ax[0].grid(True)
 ax[0].axvline(0.2, color="gray", linestyle="--")
-for i in range(len(ki_values)):
-    ax[1].plot(t[i], ki_values[i]*z[i], label=f"ki={ki_values[i]}")
-ax[1].set_ylabel("Integral State Output k[i]z")
-ax[1].set_title("Integral State Output")
-ax[1].legend()
+ax[0].axhline(
+    y=omega_ref,
+    color="red",
+    linestyle="--",
+    label="Target Speed"
+)
+ax[0].set_xlim(0, 3)
+ax[0].legend()
+# 电枢电压响应
+ax[1].plot(t1, Ua_actual1, label=f"PI control without anti-windup")
+ax[1].plot(t2, Ua_actual2, label=f"PI control with anti-windup")
+ax[1].set_ylabel("Armature Voltage (V)")
+ax[1].set_title("Armature Voltage Response ")
 ax[1].grid(True)
 ax[1].axvline(0.2, color="gray", linestyle="--")
+ax[1].axhline(24, color="red", linestyle="--", label="Voltage Limit")
+ax[1].set_ylim(15, 26)
+ax[1].set_xlim(0, 3)
+ax[1].legend()
+
+
+#积分项输出对比
+ax[2].plot(t1, ki* z1, label=f"PI control without anti-windup")
+ax[2].plot(t2, ki* z2, label=f"PI control with anti-windup")
+ax[2].set_xlabel("Time (s)")
+ax[2].set_ylabel("Integral State Output k[i]z")
+ax[2].set_title("Integral State Output")
+ax[2].grid(True)
+ax[2].axvline(0.2, color="gray", linestyle="--")
+ax[2].set_xlim(0, 3)
+ax[2].legend()
 
 # 自动调整布局并显示
 plt.tight_layout()
